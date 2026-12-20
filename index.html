@@ -351,7 +351,7 @@ async function startF1nrm(){
 }
 
 const S8=["","装子弹","防御","反弹","顺子","连对","小王","大王"];
-function foeF2(d){ if(d<=0)return ri(1,2); if(d===1)return ri(1,4); if(d===2)return ri(1,5); if(d===3)return ri(1,6); return ri(1,7); }
+function foeF2(d){ if(d<=0)return 1; if(d===1)return ri(1,4); if(d===2)return ri(1,5); if(d===3)return ri(1,6); return ri(1,7); }
 function resolveF2(st,op,x){
   if(op===1){ if(x===1){st.c++;st.d++;} else if(x===2){st.c++;st.d--;} else if(x===3){st.c++;st.d--;} else if(x===4){st.a--;st.c++;st.d--;} else if(x===5){st.a-=2;st.c++;st.d-=2;} else if(x===6){st.a=0;} else if(x===7){st.a=0;} }
   else if(op===2){ if(x===1)st.d++; else if(x===2){} else if(x===3)st.d--; else if(x===4)st.d--; else if(x===5){st.a--;st.d-=2;} else if(x===6){st.a-=2;st.d-=3;} else if(x===7)st.a=0; }
@@ -389,7 +389,7 @@ async function startF2(){
 
 // ---------- 五行版（含隐藏荆棘按钮） ----------
 const S11=["","装子弹","防御","破","反弹","钢盾","金","木","水","火","土"];
-function foeF6(d){ if(d<=0)return ri(1,2); if(d===1)return ri(1,10); return 1; }
+function foeF6(d){ if(d<=0)return 1; if(d===1)return ri(1,10); return 1; }
 function resolveF6(st,op,x){
   if(op===1){ if(x===1){st.c++;st.d++;} else if(x===2)st.c++; else if(x===3){st.a--;st.c++;st.d--;} else if(x===4){st.c++;st.d--;} else if(x===5){st.c++;st.d--;} else if(x>=6&&x<=10){st.a--;st.c++;st.d--;} }
   else if(op===2){ if(x===1)st.d++; else if(x===2){} else if(x===3){st.a--;st.d--;} else if(x===4)st.d--; else if(x===5)st.d--; else {} }
