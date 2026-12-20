@@ -31,6 +31,12 @@
   button.primary { background:#14374f; border-color:#2f7fb5; color:#bfe6ff; }
   button.danger { background:#3a1f24; border-color:#7a3a44; color:#ffc4c4; }
   .tip { text-align:center; color:#5a6470; font-size:12px; margin-top:10px; }
+  .online-form { display:flex; gap:8px; margin:12px 0; }
+  .online-form input {
+    min-width:0; flex:1; padding:10px 12px; border-radius:8px;
+    border:1px solid #2f4459; background:#0a0e12; color:#e6edf3;
+    font:inherit;
+  }
 
   /* 真正隐藏：固定视口右下角，无文字无边框极小极低透明度 */
   #hiddenThorn {
@@ -64,7 +70,7 @@
 <body>
 <div class="wrap">
   <h1>拍 拍 游 戏</h1>
-  <div class="sub">纯前端单文件版 · 单击即可游玩</div>
+  <div class="sub">单文件游戏 · 联机模式需配置 WebSocket 服务器</div>
   <div class="bar">
     <button class="small" onclick="showRules()">游戏规则</button>
     <button class="small" onclick="goMenu()">返回主菜单</button>
@@ -130,6 +136,7 @@ function setThornVisible(visible){
 
 // ---------- 主菜单 ----------
 function goMenu(){
+  leaveOnline();
   busy=false; clear(); removeThorn();
   window._inFiveElement = false;
   window._playerBullets = 0;
@@ -144,6 +151,7 @@ function goMenu(){
   ]);
 }
 function showSave(){
+  leaveOnline();
   clear(); removeThorn();
   print("=== 查看游戏存档 ===","hi"); print("");
   const a=loadLog();
@@ -154,6 +162,7 @@ function showSave(){
 
 // ---------- 游戏规则页面 ----------
 function showRules(){
+  leaveOnline();
   busy=false; clear(); removeThorn();
   const R = ''+
   '<div style="line-height:1.8">'+
@@ -213,12 +222,13 @@ function showRules(){
 }
 
 function goModes(){
+  leaveOnline();
   clear(); removeThorn();
   window._inFiveElement = false;
   window._playerBullets = 0;
   print("拍拍游戏 · 选择版本：","hi");
   print("");
-  print("1.普通版   2.牌版   3.提高版   4.擂台版   5.晋级赛   6.五行版");
+  print("1.普通版   2.牌版   3.提高版   4.擂台版   5.晋级赛   6.五行版   7.双人联机");
   print("");
   print("规则速览：双方/多方回合出手，按克制与结算表扣血，先清零对方者胜。没有子弹需先装子弹。","hp");
   setButtons([
@@ -228,6 +238,7 @@ function goModes(){
     {text:"4.擂台版(8人)", cb:()=>startF4()},
     {text:"5.晋级赛(16人)", cb:()=>startF5()},
     {text:"6.五行版", cb:()=>startF6()},
+    {text:"7.双人联机", cls:"primary", cb:startOnline},
   ]);
 }
 
@@ -643,6 +654,266 @@ function endGame(){
   print("");
   print("—— 本局结束 ——","hp");
   setButtons([{text:"返回主菜单",cls:"primary",cb:goMenu},{text:"再来一局",cb:goModes}]);
+}
+
+// ---------- 双人联机（WebSocket 房间服务器） ----------
+// 客户端发送 join(room)、round_submit(round, action)。
+// 服务端发送 joined(playerId, playerNo, players)、peer_joined、
+// round_reveal(round, actions:[{playerNo, action}, ...])、peer_left 或 error。
+// 部署时将地址替换为实际的 wss:// 服务端地址。
+const ONLINE_WS_URL = "wss://你的服务器地址/ws";
+const ONLINE_MOVES = ["", "装子弹", "普攻", "反弹", "防御", "自毙"];
+let onlineSocket = null;
+let onlinePlayerId = null;
+let onlinePlayerNo = 0;
+let onlineRoom = "";
+let onlineRound = 1;
+let onlineWaiting = false;
+let onlineState = null;
+let onlineStarted = false;
+
+function onlinePrint(text, cls){
+  const d=document.createElement("div");
+  if(cls) d.className=cls;
+  d.textContent=text;
+  screenEl.appendChild(d);
+  screenEl.scrollTop=screenEl.scrollHeight;
+}
+
+function startOnline(){
+  leaveOnline();
+  clear();
+  print("======== 双人联机（普通版）========","hi");
+  print("两位玩家输入相同房间号；双方同时出招，服务器收到两人的选择后结算。","hp");
+
+  const row=document.createElement("div");
+  row.className="online-form";
+  const input=document.createElement("input");
+  input.id="onlineRoomInput";
+  input.maxLength=24;
+  input.placeholder="输入房间号";
+  input.setAttribute("aria-label","房间号");
+  row.appendChild(input);
+  screenEl.appendChild(row);
+
+  setOnlineLobbyButtons();
+}
+
+function setOnlineLobbyButtons(){
+  setButtons([
+    {text:"加入房间",cls:"primary",cb:joinOnlineRoom},
+    {text:"返回主菜单",cb:goMenu}
+  ]);
+}
+
+function joinOnlineRoom(){
+  const input=document.getElementById("onlineRoomInput");
+  const room=input ? input.value.trim() : "";
+  if(!room){
+    onlinePrint("请先输入房间号。","lose");
+    setOnlineLobbyButtons();
+    return;
+  }
+  if(!/^[\w-]{1,24}$/.test(room)){
+    onlinePrint("房间号仅支持 1–24 位英文字母、数字、下划线或连字符。","lose");
+    setOnlineLobbyButtons();
+    return;
+  }
+  if(typeof WebSocket==="undefined"){
+    onlinePrint("当前浏览器不支持 WebSocket。","lose");
+    setOnlineLobbyButtons();
+    return;
+  }
+
+  leaveOnline();
+  onlineRoom=room;
+  onlineRound=1;
+  onlineWaiting=false;
+  onlineStarted=false;
+  onlineState=null;
+  onlinePlayerId=null;
+  onlinePlayerNo=0;
+
+  let ws;
+  try{
+    ws=new WebSocket(ONLINE_WS_URL);
+  }catch(err){
+    onlinePrint("无法创建 WebSocket 连接："+err.message,"lose");
+    setOnlineLobbyButtons();
+    return;
+  }
+  onlineSocket=ws;
+  ws.onopen=()=>{
+    if(onlineSocket!==ws) return;
+    ws.send(JSON.stringify({type:"join",room}));
+    onlinePrint("正在加入房间「"+room+"」……","hp");
+  };
+  ws.onmessage=event=>{
+    if(onlineSocket!==ws) return;
+    let msg;
+    try{ msg=JSON.parse(event.data); }
+    catch(e){ onlinePrint("服务器返回了无法识别的消息。","lose"); return; }
+    handleOnlineMessage(msg);
+  };
+  ws.onerror=()=>{
+    if(onlineSocket===ws){
+      onlinePrint("连接发生错误，请检查服务器地址或网络。","lose");
+      setButtons([
+        {text:"重新开始",cls:"primary",cb:startOnline},
+        {text:"返回主菜单",cb:goMenu}
+      ]);
+    }
+  };
+  ws.onclose=()=>{
+    if(onlineSocket!==ws) return;
+    onlineSocket=null;
+    onlineWaiting=false;
+    onlineStarted=false;
+    onlinePrint("连接已断开。","lose");
+    setButtons([{text:"返回主菜单",cb:goMenu}]);
+  };
+}
+
+function beginOnlineMatch(){
+  if(onlineStarted || !onlinePlayerNo) return;
+  onlineStarted=true;
+  onlineState={a:2,b:2,c:0,d:0};
+  onlineRound=1;
+  onlinePrint("对局开始！双方各有 2 点生命值。","win");
+  showOnlineMoves();
+}
+
+function handleOnlineMessage(msg){
+  if(!msg || typeof msg.type!=="string") return;
+
+  if(msg.type==="joined"){
+    if(typeof msg.playerId!=="string" || (msg.playerNo!==1 && msg.playerNo!==2)){
+      onlinePrint("服务器返回的玩家信息不完整。","lose");
+      return;
+    }
+    onlinePlayerId=msg.playerId;
+    onlinePlayerNo=msg.playerNo;
+    onlinePrint("已加入房间「"+onlineRoom+"」，你是玩家 "+onlinePlayerNo+"。","win");
+    if(msg.players>=2) beginOnlineMatch();
+    else onlinePrint("等待另一位玩家加入……","hp");
+    return;
+  }
+
+  if(msg.type==="peer_joined"){
+    onlinePrint("对手已加入房间。","win");
+    beginOnlineMatch();
+    return;
+  }
+
+  if(msg.type==="round_reveal"){
+    if(!onlineStarted || !onlineState || msg.round!==onlineRound ||
+       !Array.isArray(msg.actions) || msg.actions.length!==2){
+      onlinePrint("收到无效或顺序错误的回合数据。","lose");
+      return;
+    }
+    const p1=msg.actions.find(a=>a && a.playerNo===1);
+    const p2=msg.actions.find(a=>a && a.playerNo===2);
+    if(!p1 || !p2 || !Number.isInteger(p1.action) || !Number.isInteger(p2.action) ||
+       p1.action<1 || p1.action>5 || p2.action<1 || p2.action>5){
+      onlinePrint("回合出招数据无效。","lose");
+      return;
+    }
+
+    onlineWaiting=false;
+    resolveNormal(onlineState.a,onlineState.b,onlineState,p1.action,p2.action);
+    onlineState.a=Math.max(0,onlineState.a);
+    onlineState.b=Math.max(0,onlineState.b);
+    onlineState.c=Math.max(0,onlineState.c);
+    onlineState.d=Math.max(0,onlineState.d);
+
+    const myAction=onlinePlayerNo===1?p1.action:p2.action;
+    const foeAction=onlinePlayerNo===1?p2.action:p1.action;
+    const myHp=onlinePlayerNo===1?onlineState.a:onlineState.b;
+    const foeHp=onlinePlayerNo===1?onlineState.b:onlineState.a;
+    const myBullets=onlinePlayerNo===1?onlineState.c:onlineState.d;
+    onlinePrint("—— 第 "+msg.round+" 回合 ——","hi");
+    onlinePrint("你："+ONLINE_MOVES[myAction]+"    对手："+ONLINE_MOVES[foeAction],"me");
+    onlinePrint("你的血量："+myHp+"    对手血量："+foeHp+"    你的子弹："+myBullets,"hp");
+
+    if(onlineState.a===0 || onlineState.b===0){
+      const result=onlineState.a===0 && onlineState.b===0 ? "平局！" :
+        (onlinePlayerNo===1 ? (onlineState.a===0?"你输了！":"你赢了！") :
+          (onlineState.b===0?"你输了！":"你赢了！"));
+      onlinePrint(result,onlineState.a===0 && onlineState.b===0?"hi":(result==="你赢了！"?"win":"lose"));
+      log("=== 双人联机结束 === 房间:"+onlineRoom+" 结果:"+result+
+        " 玩家血量:"+onlineState.a+" 对手血量:"+onlineState.b);
+      setButtons([
+        {text:"返回主菜单",cls:"primary",cb:goMenu},
+        {text:"返回版本选择",cb:goModes}
+      ]);
+      onlineStarted=false;
+      return;
+    }
+
+    onlineRound++;
+    showOnlineMoves();
+    return;
+  }
+
+  if(msg.type==="peer_left"){
+    onlineWaiting=false;
+    onlineStarted=false;
+    onlinePrint("对手已离开房间。","lose");
+    setButtons([{text:"返回主菜单",cb:goMenu}]);
+    return;
+  }
+
+  if(msg.type==="error"){
+    onlinePrint("联机错误："+String(msg.message || "未知错误"),"lose");
+    setButtons([
+      {text:"重新开始",cls:"primary",cb:startOnline},
+      {text:"返回主菜单",cb:goMenu}
+    ]);
+  }
+}
+
+function showOnlineMoves(){
+  if(!onlineSocket || onlineSocket.readyState!==WebSocket.OPEN || !onlineStarted) return;
+  if(onlineWaiting){
+    setButtons([]);
+    onlinePrint("已提交本回合选择，等待对手……","hp");
+    return;
+  }
+  const bullets=onlinePlayerNo===1?onlineState.c:onlineState.d;
+  const moves=bullets<=0?[1]:[1,2,3,4,5];
+  setButtons(moves.map(action=>({
+    text:ONLINE_MOVES[action],
+    cls:action===1?"small":"",
+    cb:()=>submitOnlineMove(action)
+  })));
+}
+
+function submitOnlineMove(action){
+  if(!onlineSocket || onlineSocket.readyState!==WebSocket.OPEN ||
+     onlineWaiting || !onlineStarted) return;
+  const bullets=onlinePlayerNo===1?onlineState.c:onlineState.d;
+  if(!Number.isInteger(action) || action<1 || action>5 || (bullets<=0 && action!==1)) return;
+  try{
+    onlineSocket.send(JSON.stringify({
+      type:"round_submit",
+      round:onlineRound,
+      action
+    }));
+  }catch(err){
+    onlinePrint("提交出招失败："+err.message,"lose");
+    return;
+  }
+  onlineWaiting=true;
+  showOnlineMoves();
+}
+
+function leaveOnline(){
+  const ws=onlineSocket;
+  onlineSocket=null;
+  onlineWaiting=false;
+  onlineStarted=false;
+  onlineState=null;
+  if(ws && ws.readyState<WebSocket.CLOSING) ws.close();
 }
 
 // 启动
