@@ -361,16 +361,27 @@ async function startF1nrm(){
   log("=== 游戏结束 ==="); endGame();
 }
 
+// =============== 牌版（修复对手子弹校验 + 玩家选项过滤） ===============
 const S8=["","装子弹","防御","反弹","顺子","连对","小王","大王"];
-function foeF2(d){ if(d<=0)return 1; if(d===1)return ri(1,4); if(d===2)return ri(1,5); if(d===3)return ri(1,6); return ri(1,7); }
+const F2_COST={1:0,2:0,3:1,4:1,5:2,6:3,7:4};
+function foeF2(d){
+  if(d<=0) return 1;
+  if(d===1) return ri(1,4);   // 装子弹/防御/反弹/顺子(耗1)
+  if(d===2) return ri(1,5);   // +连对(耗2)
+  if(d===3) return ri(1,6);   // +小王(耗3)
+  return ri(1,7);             // +大王(耗4)
+}
 function resolveF2(st,op,x){
-  if(op===1){ if(x===1){st.c++;st.d++;} else if(x===2){st.c++;st.d--;} else if(x===3){st.c++;st.d--;} else if(x===4){st.a--;st.c++;st.d--;} else if(x===5){st.a-=2;st.c++;st.d-=2;} else if(x===6){st.a=0;} else if(x===7){st.a=0;} }
-  else if(op===2){ if(x===1)st.d++; else if(x===2){} else if(x===3)st.d--; else if(x===4)st.d--; else if(x===5){st.a--;st.d-=2;} else if(x===6){st.a-=2;st.d-=3;} else if(x===7)st.a=0; }
-  else if(op===3){ if(x===1){st.c--;st.d++;} else if(x===2)st.c--; else if(x===3){st.c--;st.d--;} else if(x===4){st.b--;st.c--;st.d--;} else if(x===5){st.b-=2;st.c--;st.d-=2;} else if(x===6)st.b=0; else if(x===7)st.b=0; }
-  else if(op===4){ if(x===1){st.b--;st.c--;st.d++;} else if(x===2)st.c--; else if(x===3){st.a--;st.c--;st.d--;} else if(x===4){st.c--;st.d--;} else if(x===5){st.a--;st.c--;st.d-=2;} else if(x===6){st.a-=2;st.a--;st.c-=3;} else if(x===7)st.a=0; }
-  else if(op===5){ if(x===1){st.b-=2;st.c-=2;st.d++;} else if(x===2){st.b--;st.c-=2;} else if(x===3){st.a-=2;st.c-=2;st.d--;} else if(x===4){st.b--;st.c-=2;st.d--;} else if(x===5){st.c-=2;st.d-=2;} else if(x===6){st.a--;st.c-=2;st.d-=3;} else if(x===7){st.a-=2;st.c-=2;st.d-=4;} }
-  else if(op===6){ if(x===1)st.b=0; else if(x===2){st.b-=2;st.c-=3;} else if(x===3)st.a=0; else if(x===4){st.b-=2;st.c-=3;st.d--;} else if(x===5){st.b--;st.c-=3;st.d-=2;} else if(x===6){st.c-=3;st.d-=3;} else if(x===7){st.a--;st.c-=3;st.d-=4;} }
-  else if(op===7){ if(x===1)st.b=0; else if(x===2)st.b=0; else if(x===3)st.a=0; else if(x===4)st.b=0; else if(x===5){st.b-=2;st.c-=4;st.d-=2;} else if(x===6){st.b--;st.c-=4;st.d-=3;} else if(x===7){st.c-=4;st.d-=4;} }
+  // 统一按耗弹表扣子弹
+  st.c=Math.max(0,st.c-(F2_COST[op]||0));
+  st.d=Math.max(0,st.d-(F2_COST[x]||0));
+  if(op===1){ if(x===1){st.c++;st.d++;} else if(x===2){st.c++;} else if(x===3){st.a--;st.c++;} else if(x===4){st.a--;st.c++;} else if(x===5){st.a-=2;st.c++;} else if(x===6){st.a=0;} else if(x===7){st.a=0;} }
+  else if(op===2){ if(x===1){} else if(x===2){} else if(x===3){} else if(x===4){st.a--;} else if(x===5){st.a--;} else if(x===6){st.a-=2;} else if(x===7)st.a=0; }
+  else if(op===3){ if(x===1){} else if(x===2){} else if(x===3){} else if(x===4){st.b--;} else if(x===5){st.b-=2;} else if(x===6)st.b=0; else if(x===7)st.b=0; }
+  else if(op===4){ if(x===1){st.b--;} else if(x===2){} else if(x===3){st.a--;} else if(x===4){} else if(x===5){st.a--;} else if(x===6){st.a-=2;} else if(x===7)st.a=0; }
+  else if(op===5){ if(x===1){st.b-=2;} else if(x===2){st.b--;} else if(x===3){st.a-=2;} else if(x===4){st.b--;} else if(x===5){} else if(x===6){st.a--;} else if(x===7){st.a-=2;} }
+  else if(op===6){ if(x===1)st.b=0; else if(x===2){st.b-=2;} else if(x===3)st.a=0; else if(x===4){st.b-=2;} else if(x===5){st.b--;} else if(x===6){} else if(x===7){st.a--;} }
+  else if(op===7){ if(x===1)st.b=0; else if(x===2)st.b=0; else if(x===3)st.a=0; else if(x===4)st.b=0; else if(x===5){st.b-=2;} else if(x===6){st.b--;} else if(x===7){} }
 }
 async function startF2(){
   clear(); removeThorn();
@@ -383,7 +394,12 @@ async function startF2(){
     await autoLine("拍拍...",500,"hp"); clear();
     const x=foeF2(st.d);
     let op;
-    const N=st.c<=0?2:(st.c===1?4:(st.c===2?5:(st.c===3?6:7)));
+    let N;
+    if(st.c<=0) N=1;
+    else if(st.c===1) N=4;
+    else if(st.c===2) N=5;
+    else if(st.c===3) N=6;
+    else N=7;
     op=await ask("你子弹"+st.c+"，选择出招：",Array.from({length:N},(_,i)=>({label:(i+1)+"."+S8[i+1],val:i+1})));
     clear();
     const pa=st.a,pb=st.b;
@@ -398,29 +414,35 @@ async function startF2(){
   log("=== 游戏结束 ==="); endGame();
 }
 
-// ---------- 五行版（含隐藏荆棘按钮） ----------
+// =============== 五行版（修复对手子弹校验 + 玩家选项过滤） ===============
 const S11=["","装子弹","防御","破","反弹","钢盾","金","木","水","火","土"];
-function foeF6(d){ if(d<=0)return 1; if(d===1)return ri(1,10); return 1; }
+const F6_COST={1:0,2:0,3:1,4:1,5:1,6:1,7:1,8:1,9:1,10:1};
+function foeF6(d){
+  if(d<=0) return 1;
+  if(d===1) return ri(1,5);   // 装子弹/防御/破/反弹/钢盾（耗≤1）
+  return ri(1,10);            // 有≥2子弹才可能出五行
+}
 function resolveF6(st,op,x){
-  if(op===1){ if(x===1){st.c++;st.d++;} else if(x===2)st.c++; else if(x===3){st.a--;st.c++;st.d--;} else if(x===4){st.c++;st.d--;} else if(x===5){st.c++;st.d--;} else if(x>=6&&x<=10){st.a--;st.c++;st.d--;} }
-  else if(op===2){ if(x===1)st.d++; else if(x===2){} else if(x===3){st.a--;st.d--;} else if(x===4)st.d--; else if(x===5)st.d--; else {} }
-  else if(op===3){ if(x===1){st.b--;st.c--;st.d++;} else if(x===2){st.b--;st.c--;} else if(x===3){st.c--;st.d--;} else if(x===4){st.b--;st.c--;st.d--;} else if(x===5){st.c--;st.d--;} else if(x>=6&&x<=10){st.a--;st.c--;st.d--;} }
-  else if(op===4){ if(x===1){st.c--;st.d++;} else if(x===2)st.c--; else if(x===3){st.a--;st.c--;st.d--;} else if(x===4){st.c--;st.d--;} else if(x===5){st.c--;st.d--;} else if(x>=6&&x<=10){st.b--;st.c--;st.d--;} }
-  else if(op===5){ st.c--; if(x===1)st.d++; else if(x===2){} else st.d--; }
+  // 统一按耗弹表扣子弹
+  st.c=Math.max(0,st.c-(F6_COST[op]||0));
+  st.d=Math.max(0,st.d-(F6_COST[x]||0));
+  if(op===1){ if(x===1){st.c++;st.d++;} else if(x===2){st.c++;} else if(x===3){st.a--;} else if(x===4){st.a--;} else if(x===5){st.a--;} else if(x>=6&&x<=10){st.a--;} }
+  else if(op===2){ if(x===1){} else if(x===2){} else if(x===3){st.a--;} else if(x===4){st.a--;} else if(x===5){st.a--;} else {} }
+  else if(op===3){ if(x===1){st.b--;} else if(x===2){st.b--;} else if(x===3){} else if(x===4){st.b--;} else if(x===5){} else if(x>=6&&x<=10){st.a--;} }
+  else if(op===4){ if(x===1){} else if(x===2){} else if(x===3){st.a--;} else if(x===4){} else if(x===5){} else if(x>=6&&x<=10){st.b--;} }
+  else if(op===5){ if(x===1){} else if(x===2){} else if(x>=3){} }
   else if(op>=6&&op<=10){
-    if(x===1){st.b--;st.c--;st.d++;}
-    else if(x===2)st.c--;
-    else if(x===3){st.b--;st.c--;st.d--;}
-    else if(x===4){st.a--;st.c--;st.d--;}
-    else if(x===5){st.c--;st.d--;}
+    if(x===1){st.b--;}
+    else if(x===2){}
+    else if(x===3){st.b--;}
+    else if(x===4){st.a--;}
+    else if(x===5){}
     else if(x>=6&&x<=10){
-      const w={6:'金',7:'木',8:'水',9:'火',10:'土'};
-      const beats={ '木':'金','金':'水','火':'金','金':'土','水':'木','火':'木','木':'土','水':'火','土':'水','土':'火' };
-      if(op===6){ if(x===6){st.c--;st.d--;} else if(x===7){st.a--;st.c--;st.d--;} else if(x===8){st.b--;st.c--;st.d--;} else if(x===9){st.a--;st.c--;st.d--;} else if(x===10){st.b--;st.c--;st.d--;} }
-      else if(op===7){ if(x===6){st.b--;st.c--;st.d--;} else if(x===7){st.c--;st.d--;} else if(x===8){st.a--;st.c--;st.d--;} else if(x===9){st.a--;st.c--;st.d--;} else if(x===10){st.b--;st.c--;st.d--;} }
-      else if(op===8){ if(x===6){st.a--;st.c--;st.d--;} else if(x===7){st.b--;st.c--;st.d--;} else if(x===8){st.c--;st.d--;} else if(x===9){st.b--;st.c--;st.d--;} else if(x===10){st.a--;st.c--;st.d--;} }
-      else if(op===9){ if(x===6){st.b--;st.c--;st.d--;} else if(x===7){st.b--;st.c--;st.d--;} else if(x===8){st.a--;st.c--;st.d--;} else if(x===9){st.c--;st.d--;} else if(x===10){st.a--;st.c--;st.d--;} }
-      else if(op===10){ if(x===6){st.a--;st.c--;st.d--;} else if(x===7){st.a--;st.c--;st.d--;} else if(x===8){st.b--;st.c--;st.d--;} else if(x===9){st.b--;st.c--;st.d--;} else if(x===10){st.c--;st.d--;} }
+      if(op===6){ if(x===7){st.a--;} else if(x===8){st.b--;} else if(x===9){st.a--;} else if(x===10){st.b--;} }
+      else if(op===7){ if(x===6){st.b--;} else if(x===8){st.a--;} else if(x===9){st.a--;} else if(x===10){st.b--;} }
+      else if(op===8){ if(x===6){st.a--;} else if(x===7){st.b--;} else if(x===9){st.b--;} else if(x===10){st.a--;} }
+      else if(op===9){ if(x===6){st.b--;} else if(x===7){st.b--;} else if(x===8){st.a--;} else if(x===10){st.a--;} }
+      else if(op===10){ if(x===6){st.a--;} else if(x===7){st.a--;} else if(x===8){st.b--;} else if(x===9){st.b--;} }
     }
   }
 }
@@ -447,7 +469,6 @@ async function startF6(){
     }
   };
 
-  // 创建隐藏按钮，初始根据子弹数控制显示
   createThornBtn();
   setThornVisible(st.c > 0);
 
@@ -459,8 +480,15 @@ async function startF6(){
     await autoLine("拍拍...",500,"hp"); clear();
     const x=foeF6(st.d);
     let op;
-    const N=st.c<=0?2:10;
-    op=await ask("你子弹"+st.c+"，选择出招：",Array.from({length:N},(_,i)=>({label:(i+1)+"."+S11[i+1],val:i+1})));
+    let opts;
+    if(st.c<=0){
+      opts=[{label:"1.装子弹",val:1}];
+    } else if(st.c===1){
+      opts=Array.from({length:5},(_,i)=>({label:(i+1)+"."+S11[i+1],val:i+1}));
+    } else {
+      opts=Array.from({length:10},(_,i)=>({label:(i+1)+"."+S11[i+1],val:i+1}));
+    }
+    op=await ask("你子弹"+st.c+"，选择出招：", opts);
     clear();
     resolveF6(st,op,x);
     log("玩家:"+S11[op]+" 对手:"+S11[x]+" 玩家血量:"+pa+"->"+st.a+" 对手血量:"+pb+"->"+st.b);
@@ -485,7 +513,7 @@ async function startF6(){
   endGame();
 }
 
-// ---------- 提高版(4人) ----------
+// =============== 提高版(4人)（修复AI目标漏玩家） ===============
 async function startF3(){
   clear(); removeThorn();
   print("======== 提高版（4人）========","hi");
@@ -519,8 +547,9 @@ async function startF3(){
             const pick=await ask("对谁使用「"+S[act]+"」？",valid.map(t=>({label:t+"号",val:t})));
             tgt[0]=pick;
           }else{
-            const cand=[1,2,3].filter(t=>t!==i&&hp[t]>0);
-            if(cand.length===0){ tgt[i]=0; acn[i]=1; }
+            // 修复：候选目标包含玩家(0)
+            const cand=[0,1,2,3].filter(t=>t!==i&&hp[t]>0);
+            if(cand.length===0){ tgt[i]=-1; acn[i]=1; }
             else tgt[i]=cand[ri(0,cand.length-1)];
           }
         }
@@ -547,7 +576,7 @@ async function startF3(){
     for(let i=0;i<4;i++) if(acn[i]===7&&hp[i]>0&&bul[i]>=3){ bul[i]-=3;
       for(let j=0;j<4;j++){ if(i!==j&&hp[j]>0){ if(def[j])def[j]=0; else hp[j]--; } } }
     let line="玩家:"+S[acn[0]]+(tgt[0]?"→"+NAME[tgt[0]]:"");
-    for(let k=1;k<4;k++) line+="  "+NAME[k]+":"+S[acn[k]]+(tgt[k]?"→"+NAME[tgt[k]]:"");
+    for(let k=1;k<4;k++) line+="  "+NAME[k]+":"+S[acn[k]]+(tgt[k]>0?"→"+NAME[tgt[k]]:"");
     log(line); log("血量 你:"+hp[0]+" 1:"+hp[1]+" 2:"+hp[2]+" 3:"+hp[3]);
     print(line,"me");
     print("HP  你:"+hp[0]+"  1号:"+hp[1]+"  2号:"+hp[2]+"  3号:"+hp[3],"hp");
@@ -556,7 +585,7 @@ async function startF3(){
     await sleep(2200);
   }
   if(cnt===1){
-    for(let i=0;i<4;i++) if(hp[i]>0){ const who=i===0?"你":NAME[i]+"赢了！"; await autoLine(who,1000,i===0?"win":"hi"); log("结果:"+who); }
+    for(let i=0;i<4;i++) if(hp[i]>0){ const who=i===0?"你赢了！":NAME[i]+"赢了！"; await autoLine(who,1000,i===0?"win":"hi"); log("结果:"+who); }
   } else {
     let s=""; for(let i=0;i<4;i++) if(elim[i]===ct-1) s+=(i===0?"你":NAME[i])+"  ";
     await autoLine(s+"平局！","hi",1000); log("结果:平局");
@@ -564,7 +593,7 @@ async function startF3(){
   log("=== 游戏结束 ==="); endGame();
 }
 
-// ---------- 擂台版(8人) ----------
+// =============== 擂台版(8人)（修复跳转过快） ===============
 async function startF4(){
   clear(); removeThorn();
   print("======== 擂台版（8人）========","hi");
@@ -577,19 +606,19 @@ async function startF4(){
   let stk=0, sto=-1, godOwner=0, godUsed=false;
   log("=== 擂台版开始 === 初始擂主:"+SN[r]);
   while(true){
-    await autoLine("擂主是："+SN[r]+"！","hi",1100); clear();
-    await autoLine("现在挑战的是："+SN[i],"me",900); clear();
+    await autoLine("擂主是："+SN[r]+"！","hi",1800); clear();
+    await autoLine("现在挑战的是："+SN[i],"me",1500); clear();
     log("挑战者:"+SN[i]+" 挑战擂主:"+SN[r]);
     let chw=false, gtr=false;
     if(godOwner===r && !godUsed && godOwner!==0){
       const g=await ask("擂主"+SN[r]+"拥有弑神称号，是否使用？",[{label:"1.使用",val:1},{label:"2.不使用",val:2}]);
       clear();
-      if(g===1){ await autoLine("我是弑神，你直接给我掉吧！","hi",1200); clear(); chw=false; godUsed=true; gtr=true; log(SN[r]+"使用弑神"); }
+      if(g===1){ await autoLine("我是弑神，你直接给我掉吧！","hi",1800); clear(); chw=false; godUsed=true; gtr=true; log(SN[r]+"使用弑神"); }
     }
     if(!gtr && godOwner===i && !godUsed && godOwner!==0){
       const g=await ask("挑战者"+SN[i]+"拥有弑神称号，是否使用？",[{label:"1.使用",val:1},{label:"2.不使用",val:2}]);
       clear();
-      if(g===1){ await autoLine("我是弑神，你直接给我掉吧！","hi",1200); clear(); chw=true; godUsed=true; gtr=true; log(SN[i]+"使用弑神"); }
+      if(g===1){ await autoLine("我是弑神，你直接给我掉吧！","hi",1800); clear(); chw=true; godUsed=true; gtr=true; log(SN[i]+"使用弑神"); }
     }
     if(!gtr){
       if(r===8||i===8){
@@ -598,25 +627,25 @@ async function startF4(){
       } else { chw=(ri(0,1)!==0); }
     }
     if(chw){
-      await autoLine(SN[i]+"赢了！\n"+SN[i]+"是擂主！","win",1300);
+      await autoLine(SN[i]+"赢了！\n"+SN[i]+"是擂主！","win",2200);
       if(!beaten[i].includes(r)) beaten[i].push(r);
       log(SN[i]+"战胜"+SN[r]+" 新擂主:"+SN[i]);
       r=i;
     } else {
-      await autoLine(SN[r]+"赢了！\n"+SN[r]+"是擂主！","hi",1300);
+      await autoLine(SN[r]+"赢了！\n"+SN[r]+"是擂主！","hi",2200);
       if(!beaten[r].includes(i)) beaten[r].push(i);
       log(SN[r]+"守擂成功");
     }
     if(sto!==r){ sto=r; stk=0; } stk++;
-    if(stk>=7){ await autoLine(SN[r]+"是最终的胜利者！","win",1600); log("最终胜利者:"+SN[r]); log("=== 游戏结束 ==="); break; }
-    if(beaten[r].length>=7 && godOwner===0){ godOwner=r; await autoLine(SN[r]+"获得了弑神称号！","hi",1300); log(SN[r]+"获得弑神称号"); }
+    if(stk>=7){ await autoLine(SN[r]+"是最终的胜利者！","win",2800); log("最终胜利者:"+SN[r]); log("=== 游戏结束 ==="); break; }
+    if(beaten[r].length>=7 && godOwner===0){ godOwner=r; await autoLine(SN[r]+"获得了弑神称号！","hi",2000); log(SN[r]+"获得弑神称号"); }
     do{ i=(i===8)?1:i+1; }while(i===r);
-    await sleep(900); clear();
+    await sleep(1500); clear();
   }
   endGame();
 }
 
-// ---------- 晋级赛(16人) ----------
+// =============== 晋级赛(16人)（修复跳转过快） ===============
 async function startF5(){
   clear(); removeThorn();
   print("======== 晋级赛（16人）========","hi");
@@ -628,24 +657,31 @@ async function startF5(){
   async function matchYou(opp){ let n; do{ n=await f1(); }while(n===1); return n===2?"你":opp; }
   let pairs=drawPair(all);
   clear(); print("第 1 轮（1/16）对阵：","hi"); pairs.forEach(p=>print(p[0]+" - "+p[1],"hp"));
+  await sleep(1200);
   let pk=pairs.find(p=>p.includes("你"))[0]==="你"?pairs.find(p=>p.includes("你"))[1]:pairs.find(p=>p.includes("你"))[0];
   await autoLine("你 与 "+pk+" 对战。","me",1500);
   const winner1=await matchYou(pk);
-  await autoLine(winner1==="你"?"你进入了第二轮（1/8）！":"你 被 "+pk+" 淘汰！","win",1500); clear();
+  await autoLine(winner1==="你"?"你进入了第二轮（1/8）！":"你 被 "+pk+" 淘汰！","win",2200); clear();
   let s8=[winner1];
   pairs.forEach(p=>{ if(p.includes("你"))return; s8.push(p[ri(0,1)]); });
-  await autoLine("晋级名单："+s8.join(" "),"hi",1600); clear();
+  await autoLine("晋级名单："+s8.join(" "),"hi",2200); clear();
+  await sleep(800);
   let pairs2=drawPair(s8);
   print("第 2 轮（1/8）对阵：","hi"); pairs2.forEach(p=>print(p[0]+" - "+p[1],"hp"));
-  let s4=[]; for(const p of pairs2){ if(p.includes("你")){ const o=p[0]==="你"?p[1]:p[0]; await autoLine("你 与 "+o+" 对战！","me",1200); clear(); s4.push(await matchYou(o)); } else s4.push(p[ri(0,1)]); }
-  await autoLine("晋级名单："+s4.join(" "),"hi",1600); clear();
+  await sleep(1200);
+  let s4=[]; for(const p of pairs2){ if(p.includes("你")){ const o=p[0]==="你"?p[1]:p[0]; await autoLine("你 与 "+o+" 对战！","me",1500); clear(); s4.push(await matchYou(o)); } else s4.push(p[ri(0,1)]); }
+  await autoLine("晋级名单："+s4.join(" "),"hi",2200); clear();
+  await sleep(800);
   print("第 3 轮（1/4）对阵：","hi"); print(s4[0]+" - "+s4[1],"hp"); print(s4[2]+" - "+s4[3],"hp");
+  await sleep(1200);
   let s2=[]; const gp=[[s4[0],s4[1]],[s4[2],s4[3]]];
-  for(const p of gp){ if(p.includes("你")){ const o=p[0]==="你"?p[1]:p[0]; await autoLine("你 与 "+o+" 对战！","me",1200); clear(); s2.push(await matchYou(o)); } else s2.push(p[ri(0,1)]); }
-  await autoLine("晋级名单："+s2.join(" "),"hi",1600); clear();
+  for(const p of gp){ if(p.includes("你")){ const o=p[0]==="你"?p[1]:p[0]; await autoLine("你 与 "+o+" 对战！","me",1500); clear(); s2.push(await matchYou(o)); } else s2.push(p[ri(0,1)]); }
+  await autoLine("晋级名单："+s2.join(" "),"hi",2200); clear();
+  await sleep(800);
   print("第 4 轮（决赛）对阵：","hi"); print(s2[0]+" - "+s2[1],"hp");
-  let champ; if(s2.includes("你")){ const o=s2[0]==="你"?s2[1]:s2[0]; await autoLine("你 与 "+o+" 进行决赛！","me",1200); clear(); champ=await matchYou(o); } else champ=s2[ri(0,1)];
-  await autoLine("冠军是："+champ+"！","win",2000); log("冠军:"+champ);
+  await sleep(1200);
+  let champ; if(s2.includes("你")){ const o=s2[0]==="你"?s2[1]:s2[0]; await autoLine("你 与 "+o+" 进行决赛！","me",1500); clear(); champ=await matchYou(o); } else champ=s2[ri(0,1)];
+  await autoLine("冠军是："+champ+"！","win",2800); log("冠军:"+champ);
   log("=== 游戏结束 ==="); endGame();
 }
 
@@ -657,10 +693,6 @@ function endGame(){
 }
 
 // ---------- 双人联机（WebSocket 房间服务器） ----------
-// 客户端发送 join(room)、round_submit(round, action)。
-// 服务端发送 joined(playerId, playerNo, players)、peer_joined、
-// round_reveal(round, actions:[{playerNo, action}, ...])、peer_left 或 error。
-// 部署时将地址替换为实际的 wss:// 服务端地址。
 const ONLINE_WS_URL = "wss://你的服务器地址/ws";
 const ONLINE_MOVES = ["", "装子弹", "普攻", "反弹", "防御", "自毙"];
 let onlineSocket = null;
