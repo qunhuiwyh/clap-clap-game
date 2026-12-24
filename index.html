@@ -207,8 +207,13 @@ function showRules(){
   '<div>A~P 随机抽签对阵，逐轮淘汰晋级：1/16 → 1/8 → 1/4 → 决赛。</div>'+
   '<div class="hp">凡涉及你的对局用普通版规则实打，其余选手随机晋级。</div>'+
 
-  '<div class="me" style="font-weight:bold;margin-top:12px">【五行版】每人 2 滴血，共 11 招</div>'+
-  '<div>装子弹 / 防御 / 破 / 反弹 / 钢盾 / 金 / 木 / 水 / 火 / 土。</div>'+
+  '<div class="me" style="font-weight:bold;margin-top:12px">【五行版】每人 2 滴血，10 招 + 1 隐藏彩蛋</div>'+
+  '<div>· 装子弹：装一颗子弹。</div>'+
+  '<div>· 防御：无需子弹，抵挡五行。</div>'+
+  '<div>· 破：需要一颗子弹，破防御、反弹，但被五行克。</div>'+
+  '<div>· 反弹：反弹五行伤害。</div>'+
+  '<div>· 钢盾：防御任何伤害。</div>'+
+  '<div>· 金、木、水、火、土：相克，均需要一颗子弹。</div>'+
   '<div class="hp">五行相克：木克金、金克水、火克金、金克土、水克木、火克木、木克土、水克火、土克水、土克火。</div>'+
   '<div class="win">特殊规则：一旦有方受击掉血，双方子弹同时清零。</div>'+
 
@@ -414,36 +419,109 @@ async function startF2(){
   log("=== 游戏结束 ==="); endGame();
 }
 
-// =============== 五行版（修复对手子弹校验 + 玩家选项过滤） ===============
+// =============== 五行版（按 C++ 原版 f6 结算表还原） ===============
 const S11=["","装子弹","防御","破","反弹","钢盾","金","木","水","火","土"];
-const F6_COST={1:0,2:0,3:1,4:1,5:1,6:1,7:1,8:1,9:1,10:1};
 function foeF6(d){
   if(d<=0) return 1;
-  if(d===1) return ri(1,5);   // 装子弹/防御/破/反弹/钢盾（耗≤1）
-  return ri(1,10);            // 有≥2子弹才可能出五行
+  return ri(1,10);
 }
 function resolveF6(st,op,x){
-  // 统一按耗弹表扣子弹
-  st.c=Math.max(0,st.c-(F6_COST[op]||0));
-  st.d=Math.max(0,st.d-(F6_COST[x]||0));
-  if(op===1){ if(x===1){st.c++;st.d++;} else if(x===2){st.c++;} else if(x===3){st.a--;} else if(x===4){st.a--;} else if(x===5){st.a--;} else if(x>=6&&x<=10){st.a--;} }
-  else if(op===2){ if(x===1){} else if(x===2){} else if(x===3){st.a--;} else if(x===4){st.a--;} else if(x===5){st.a--;} else {} }
-  else if(op===3){ if(x===1){st.b--;} else if(x===2){st.b--;} else if(x===3){} else if(x===4){st.b--;} else if(x===5){} else if(x>=6&&x<=10){st.a--;} }
-  else if(op===4){ if(x===1){} else if(x===2){} else if(x===3){st.a--;} else if(x===4){} else if(x===5){} else if(x>=6&&x<=10){st.b--;} }
-  else if(op===5){ if(x===1){} else if(x===2){} else if(x>=3){} }
-  else if(op>=6&&op<=10){
-    if(x===1){st.b--;}
+  if(op===1){
+    if(x===1){st.c++;st.d++;}
+    else if(x===2){st.c++;}
+    else if(x===3){st.a--;st.c++;st.d--;}
+    else if(x===4){st.c++;st.d--;}
+    else if(x===5){st.c++;st.d--;}
+    else if(x>=6&&x<=10){st.a--;st.c++;st.d--;}
+  }
+  else if(op===2){
+    if(x===1){st.d++;}
     else if(x===2){}
-    else if(x===3){st.b--;}
-    else if(x===4){st.a--;}
-    else if(x===5){}
-    else if(x>=6&&x<=10){
-      if(op===6){ if(x===7){st.a--;} else if(x===8){st.b--;} else if(x===9){st.a--;} else if(x===10){st.b--;} }
-      else if(op===7){ if(x===6){st.b--;} else if(x===8){st.a--;} else if(x===9){st.a--;} else if(x===10){st.b--;} }
-      else if(op===8){ if(x===6){st.a--;} else if(x===7){st.b--;} else if(x===9){st.b--;} else if(x===10){st.a--;} }
-      else if(op===9){ if(x===6){st.b--;} else if(x===7){st.b--;} else if(x===8){st.a--;} else if(x===10){st.a--;} }
-      else if(op===10){ if(x===6){st.a--;} else if(x===7){st.a--;} else if(x===8){st.b--;} else if(x===9){st.b--;} }
-    }
+    else if(x===3){st.a--;st.d--;}
+    else if(x===4){st.d--;}
+    else if(x===5){st.d--;}
+  }
+  else if(op===3){
+    if(x===1){st.b--;st.c--;st.d++;}
+    else if(x===2){st.b--;st.c--;}
+    else if(x===3){st.c--;st.d--;}
+    else if(x===4){st.b--;st.c--;st.d--;}
+    else if(x===5){st.c--;st.d--;}
+    else if(x>=6&&x<=10){st.a--;st.c--;st.d--;}
+  }
+  else if(op===4){
+    if(x===1){st.c--;st.d++;}
+    else if(x===2){st.c--;}
+    else if(x===3){st.a--;st.c--;st.d--;}
+    else if(x===4){st.c--;st.d--;}
+    else if(x===5){st.c--;st.d--;}
+    else if(x>=6&&x<=10){st.b--;st.c--;st.d--;}
+  }
+  else if(op===5){
+    st.c--;
+    if(x===1){st.d++;}
+    else if(x===2){}
+    else{st.d--;}
+  }
+  else if(op===6){
+    if(x===1){st.b--;st.c--;st.d++;}
+    else if(x===2){st.c--;}
+    else if(x===3){st.b--;st.c--;st.d--;}
+    else if(x===4){st.a--;st.c--;st.d--;}
+    else if(x===5){st.c--;st.d--;}
+    else if(x===6){st.c--;st.d--;}
+    else if(x===7){st.a--;st.c--;st.d--;}
+    else if(x===8){st.b--;st.c--;st.d--;}
+    else if(x===9){st.a--;st.c--;st.d--;}
+    else if(x===10){st.b--;st.c--;st.d--;}
+  }
+  else if(op===7){
+    if(x===1){st.b--;st.c--;st.d++;}
+    else if(x===2){st.c--;}
+    else if(x===3){st.b--;st.c--;st.d--;}
+    else if(x===4){st.a--;st.c--;st.d--;}
+    else if(x===5){st.c--;st.d--;}
+    else if(x===6){st.b--;st.c--;st.d--;}
+    else if(x===7){st.c--;st.d--;}
+    else if(x===8){st.a--;st.c--;st.d--;}
+    else if(x===9){st.a--;st.c--;st.d--;}
+    else if(x===10){st.b--;st.c--;st.d--;}
+  }
+  else if(op===8){
+    if(x===1){st.b--;st.c--;st.d++;}
+    else if(x===2){st.c--;}
+    else if(x===3){st.b--;st.c--;st.d--;}
+    else if(x===4){st.a--;st.c--;st.d--;}
+    else if(x===5){st.c--;st.d--;}
+    else if(x===6){st.a--;st.c--;st.d--;}
+    else if(x===7){st.b--;st.c--;st.d--;}
+    else if(x===8){st.c--;st.d--;}
+    else if(x===9){st.b--;st.c--;st.d--;}
+    else if(x===10){st.a--;st.c--;st.d--;}
+  }
+  else if(op===9){
+    if(x===1){st.b--;st.c--;st.d++;}
+    else if(x===2){st.c--;}
+    else if(x===3){st.b--;st.c--;st.d--;}
+    else if(x===4){st.a--;st.c--;st.d--;}
+    else if(x===5){st.c--;st.d--;}
+    else if(x===6){st.b--;st.c--;st.d--;}
+    else if(x===7){st.b--;st.c--;st.d--;}
+    else if(x===8){st.a--;st.c--;st.d--;}
+    else if(x===9){st.c--;st.d--;}
+    else if(x===10){st.a--;st.c--;st.d--;}
+  }
+  else if(op===10){
+    if(x===1){st.b--;st.c--;st.d++;}
+    else if(x===2){st.c--;}
+    else if(x===3){st.b--;st.c--;st.d--;}
+    else if(x===4){st.a--;st.c--;st.d--;}
+    else if(x===5){st.c--;st.d--;}
+    else if(x===6){st.a--;st.c--;st.d--;}
+    else if(x===7){st.a--;st.c--;st.d--;}
+    else if(x===8){st.b--;st.c--;st.d--;}
+    else if(x===9){st.b--;st.c--;st.d--;}
+    else if(x===10){st.c--;st.d--;}
   }
 }
 
@@ -451,8 +529,8 @@ async function startF6(){
   clear(); removeThorn();
   print("======== 五行版 ========","hi");
   print("每人2滴血。装子弹/防御/破/反弹/钢盾/金木水火土。","hp");
-  print("相克：木克金、金克水、火克金、金克土、水克木、火克木、木克土、水克火、土克水、土克火。","hp");
-  print("受击后双方子弹清零。","hp");
+  print("防御无需子弹；破耗1弹破防御反弹但被五行克；钢盾耗1弹防御任何伤害。","hp");
+  print("金木水火土相克，各耗1弹。受击后双方子弹清零。","hp");
   await sleep(600);
 
   let st={a:2,b:2,c:0,d:0};
@@ -481,17 +559,15 @@ async function startF6(){
     const x=foeF6(st.d);
     let op;
     let opts;
-    if(st.c<=0){
-      opts=[{label:"1.装子弹",val:1}];
-    } else if(st.c===1){
-      opts=Array.from({length:5},(_,i)=>({label:(i+1)+"."+S11[i+1],val:i+1}));
+    if(st.c===0){
+      opts=[{label:"1.装子弹",val:1},{label:"2.防御",val:2}];
     } else {
       opts=Array.from({length:10},(_,i)=>({label:(i+1)+"."+S11[i+1],val:i+1}));
     }
     op=await ask("你子弹"+st.c+"，选择出招：", opts);
     clear();
     resolveF6(st,op,x);
-    log("玩家:"+S11[op]+" 对手:"+S11[x]+" 玩家血量:"+pa+"->"+st.a+" 对手血量:"+pb+"->"+st.b);
+    log("玩家:"+S11[op]+" 对手:"+S11[x]+" 玩家血量:"+pa+"->"+st.a+" 对手血量:"+pb+"->"+st.b+" 子弹:"+st.c+"/"+st.d);
     print("你："+S11[op]+"    对方："+S11[x],"me");
     print("你的血量："+st.a+"    对方的血量："+st.b+"    你的子弹："+st.c,"hp");
     if(pa!==st.a||pb!==st.b){ st.c=0; st.d=0; }
